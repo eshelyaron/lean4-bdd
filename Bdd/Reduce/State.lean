@@ -1,8 +1,9 @@
 module
 
-public import Bdd.Basic
-import Bdd.Collect
 public import Mathlib.Data.Sum.Order
+public import Bdd.Basic
+
+import Bdd.Collect
 
 open Pointer
 open Bdd
