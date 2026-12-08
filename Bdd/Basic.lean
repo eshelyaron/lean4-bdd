@@ -1,12 +1,12 @@
 module
 
 public import Mathlib.Data.Fintype.Sum
-import Init.Data.ToString.Basic
-public import Mathlib.Tactic.DeriveFintype
-import Mathlib.Data.Fintype.Vector
-import Mathlib.Tactic.Linarith
 public import Bdd.Nary
 public import Bdd.DecisionTree
+
+import Mathlib.Data.Fintype.Vector
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.DeriveFintype
 
 public section
 
