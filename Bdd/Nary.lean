@@ -13,8 +13,25 @@ abbrev Func n α β := Vector α n → β
 def IndependentOf (f : Func n α β) (i : Fin n) := ∀ a v, f v = f (Vector.set v i a)
 
 /-- `DependsOn f i` if the output of `f` depends on the value of the `i`th input. -/
-@[simp, expose]
+@[expose]
 def DependsOn (f : Func n α β) (i : Fin n) := ¬ IndependentOf f i
+
+-- TODO : use this as the definition instead?
+lemma dependsOn_iff {n α β} {f : Func n α β} {i : Fin n} :
+    DependsOn f i ↔ ∃ v1 v2, (∀ i' ≠ i, v1[i'] = v2[i']) ∧ f v1 ≠ f v2 := by
+  simp only [DependsOn, IndependentOf, not_forall, ne_eq, Fin.getElem_fin]
+  constructor
+  · grind only [= Vector.getElem_set]
+  · contrapose
+    simp only [not_exists, not_not, not_and]
+    intro h1 v1 v2 h2
+    rw[h1 v2[i] v1]
+    congr
+    ext i' hi'
+    by_contra h
+    simp at h
+    specialize h2 ⟨i', hi'⟩
+    grind only [= Vector.getElem_set]
 
 /-- The type of indices that a given function depends on. -/
 @[expose]
@@ -41,7 +58,7 @@ lemma eq_of_forall_dependency_getElem_eq {f : Func n α β} {I J : Vector α n} 
       next hh => simp only [Vector.getElem_pop']
       next hh =>
         have : i = n := by omega
-        simp_all only [DependsOn, IndependentOf, Fin.getElem_fin, lt_self_iff_false, not_false_eq_true]
+        simp_all only [DependsOn, IndependentOf, Fin.getElem_fin]
     by_cases hf : DependsOn f ⟨n, Nat.lt_add_one n⟩
     · have h1 := h ⟨⟨n, Nat.lt_add_one n⟩, hf⟩
       rw [h2 I rfl]
@@ -88,7 +105,7 @@ lemma ne_implies_dependency_getElem_ne {f : Func n α β} {I J : Vector α n} :
 def restrict (f : Func n α β) : α → Fin n → Func n α β := fun a i I ↦ f (I.set i a)
 
 @[simp]
-lemma restrict_const : restrict (Function.const _ b) c i = (Function.const _ b) := by ext; simp
+lemma restrict_const : restrict (fun _ ↦ b) c i = (fun _ ↦ b) := by ext; simp
 
 lemma restrict_independentOf : IndependentOf (restrict f c i) i := by simp
 

@@ -43,10 +43,10 @@ def step {n m : Nat} (O : OBdd n m)
   let hec₁ := hrest₁.2.2.1
   let hvarinv₁ := hrest₁.2.2.2
   -- Sort the queue so that equal-key entries are adjacent.
-  -- Setninel (⟨.inl false, .inl false⟩, .inl false): all real entries have key.1 ≠ key.2
+  -- Setninel (⟨.terminal false, .terminal false⟩, .terminal false): all real entries have key.1 ≠ key.2
   -- (populate_queue only enqueues non-redundant nodes), so the sentinel never matches
   -- any entry, hence the first element always starts a fresh equivalence class.
-  let sorted := queue.mergeSort (fun a b => leKeyPair a.1 b.1)
+  let sorted := queue.mergeSort (fun a b => a.1 ≤ b.1)
   -- Process the sorted queue, assigning output pointers to each equivalence class.
   -- Bounds for sorted entries: sorting is a permutation, so bounds transfer from queue.
   have hbounds_sorted : ∀ entry ∈ sorted,
@@ -62,7 +62,7 @@ def step {n m : Nat} (O : OBdd n m)
     exact hec₁ entry ((List.Perm.mem_iff (List.mergeSort_perm _ _)).mp hmem)
   -- The level invariant for the sorted queue: prefix is the whole (pre-push) heap, above
   -- level i; queue is sorted with all keys ≥ the (least) sentinel; suffix/curptr empty.
-  have si : StepInv O ps₁ i.1 ps₁.state.size ⟨.inl false, .inl false⟩ (.inl false) sorted :=
+  have si : StepInv O ps₁ i.1 ps₁.state.size ⟨.terminal false, .terminal false⟩ (.terminal false) sorted :=
     { hs0        := le_refl _
       hbase      := fun k _ => (hpres₁ ⟨hallabove, hheapinj⟩).1 k
       hsuffix    := fun k hk => absurd hk (Nat.not_le.mpr k.isLt)
@@ -71,10 +71,10 @@ def step {n m : Nat} (O : OBdd n m)
       hcurlvl    := fun k h => by simp at h
       hnonred    := hnonred_sorted
       hbounds0   := hbounds_sorted
-      hsorted    := keyLE_sorted_mergeSort queue
+      hsorted    := List.pairwise_mergeSort' (fun (a b : KeyPair × Fin m) => a.1 ≤ b.1) queue
       hcur_le    := fun e _ => keyLE_sentinel e.1
       hpushed_le := fun k hk => absurd hk (Nat.not_le.mpr k.isLt) }
-  let pq := process_queue O ⟨.inl false, .inl false⟩ (.inl false) ps₁.state.size
+  let pq := process_queue O ⟨.terminal false, .terminal false⟩ (.terminal false) ps₁.state.size
               sorted ps₁ inv₁ hbounds_sorted
               -- hcurptr_sem: sentinel key never matches any real entry (key.1 ≠ key.2 for all entries).
               (fun entry hmem heq => absurd heq (sentinel_no_match sorted hnonred_sorted entry hmem))
@@ -167,9 +167,7 @@ def loop_helper {n m : Nat} (O : OBdd n m) (r : Fin m)
     ⟨ps₁, hrisSome, fun ptr hkptr =>
       let ⟨hj, hptr, ho, hred, heval⟩ := inv₁.2 r ptr hkptr
       ⟨hptr, ho, hred, fun I => (heval I).trans
-        (congrArg (OBdd.evaluate · I)
-          (Subtype.ext
-            (congrArg (fun root => ({ heap := O.1.heap, root } : Bdd n m)) hr.symm)))⟩⟩
+        (congrArg (OBdd.evaluate · I) (by congr; exact hr.symm))⟩⟩
   | Nat.succ j =>
     have hlt    : j + O.1.heap[r].var.1 < n := by
       have := i.isLt; simp only [Nat.succ_eq_add_one] at h; omega
@@ -208,16 +206,16 @@ public def oreduce (O : OBdd n m) :
   | .zero =>
     match hroot : O.1.root with
     | .terminal b =>
-      ⟨⟨0, ⟨⟨Vector.emptyWithCapacity 0, .terminal b⟩, Bdd.Ordered_of_terminal⟩⟩,
+      ⟨⟨0, ⟨⟨Vector.emptyWithCapacity 0, .terminal b⟩, Bdd.ordered_of_terminal rfl⟩⟩,
        Bdd.reduced_of_terminal,
-       by simp [OBdd.evaluate_terminal, OBdd.evaluate_terminal' hroot]⟩
+       by simp [OBdd.evaluate_terminal, OBdd.evaluate_terminal hroot]⟩
     | .node j => absurd O.1.heap[j].var.isLt (Nat.not_lt_zero _)
   | .succ nn =>
     match hroot : O.1.root with
     | .terminal b =>
-      ⟨⟨0, ⟨⟨Vector.emptyWithCapacity 0, .terminal b⟩, Bdd.Ordered_of_terminal⟩⟩,
+      ⟨⟨0, ⟨⟨Vector.emptyWithCapacity 0, .terminal b⟩, Bdd.ordered_of_terminal rfl⟩⟩,
        Bdd.reduced_of_terminal,
-       by simp [OBdd.evaluate_terminal, OBdd.evaluate_terminal' hroot]⟩
+       by simp [OBdd.evaluate_terminal, OBdd.evaluate_terminal hroot]⟩
     | .node r =>
       let ⟨ps, hrisSome, hcorr⟩ :=
         loop_helper O r hroot (OBdd.discover O)
